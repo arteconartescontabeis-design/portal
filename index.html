@@ -343,18 +343,33 @@ main{padding:4px 28px 28px;max-width:1560px;width:100%;margin:0 auto}
 .bk-top.bk-ok .bk-top-ic{background:#1f8f4e}
 .bk-top.bk-bad .bk-top-ic{background:var(--vermelho)}
 .bk-top.bk-warn .bk-top-ic{background:#B07A00}
-.bk-head,.bk-row{display:grid;grid-template-columns:minmax(0,1.5fr) 160px 150px minmax(0,1.6fr);gap:12px;align-items:center}
+.bk-head,.bk-row{display:grid;grid-template-columns:minmax(0,1.4fr) 150px 172px minmax(0,1.6fr);gap:12px;align-items:center}
 .bk-head{font-size:12px;color:var(--ink-3);padding-bottom:10px;border-bottom:1px solid var(--line);font-weight:500}
 .bk-row{padding:12px 0;border-top:1px solid var(--line)}
 .bk-app b{display:block}.bk-app small{color:var(--ink-3);font-size:12px}
-.bk-quando{color:var(--ink-2)}
+.bk-quando{color:var(--ink-2);white-space:nowrap}
 .bk-det{color:var(--ink-2);font-size:13px;min-width:0;overflow-wrap:anywhere}
 .bk-badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 11px;border-radius:999px;white-space:nowrap}
 .bk-ok{color:#1f8f4e;background:color-mix(in srgb,#1f8f4e 15%,transparent)}
 .bk-bad{color:var(--vermelho);background:var(--brand-soft)}
 .bk-none{color:var(--ink-3);background:var(--surface-2)}
+.bk-warn{color:#8A5D00;background:color-mix(in srgb,#B07A00 16%,transparent)}
+:root[data-theme="dark"] .bk-warn{color:#E2B44A}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bk-warn{color:#E2B44A}}
+.bk-grupo{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);padding:16px 0 6px;border-top:1px solid var(--line)}
+.bk-head+.bk-grupo{border-top:0;padding-top:12px}
+.bk-hist{display:flex;gap:3px;margin-top:6px}
+.bk-d{display:block;width:7px;height:7px;border-radius:2px;background:var(--line)}
+.bk-d-ok{background:#1f8f4e}.bk-d-bad{background:var(--vermelho)}
+.bk-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.bk-card{display:flex;flex-direction:column;gap:6px;margin:0}
+.bk-card small{color:var(--ink-2)}
+.bk-card-bad{box-shadow:inset 4px 0 0 var(--vermelho)}.bk-card-warn{box-shadow:inset 4px 0 0 #B07A00}
+.bk-barra{height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.bk-barra i{display:block;height:100%;border-radius:999px}
+.bk-barra .bk-ok{background:#1f8f4e}.bk-barra .bk-warn{background:#B07A00}.bk-barra .bk-bad{background:var(--vermelho)}
 .bk-rodape{color:var(--ink-3);font-size:12.5px;margin:14px 2px 0;line-height:1.5}
-@media (max-width:760px){.bk-head{display:none}.bk-row{grid-template-columns:1fr auto}.bk-quando,.bk-det{grid-column:1/-1}}
+@media (max-width:760px){.bk-head{display:none}.bk-row{grid-template-columns:1fr auto}.bk-quando,.bk-det{grid-column:1/-1}.bk-cards{grid-template-columns:minmax(0,1fr)}}
 </style>
 <style>
 /* ===== acréscimos do portal real (login, acessos, auditoria) ===== */
@@ -644,8 +659,17 @@ var CFG = {
   }
 };
 
-var VERSAO = "v1.16.0";
+var VERSAO = "v1.17.0";
 var VERSOES = [
+  ["v1.17.0", "16/12/2026",
+   "Cópias de segurança com o relatório do backup novo (Backup Artecon): os aplicativos aparecem por grupo " +
+   "(Supabase, Artecon Fiscal e servidor ARTEAPP01), cada um com a duração da cópia, o detalhe do que foi feito " +
+   "(banco sem mudança, arquivos novos do acervo, base em montagem) e uma faixa com os últimos 14 dias. Novos " +
+   "cartões mostram a rodada da noite (duração contra o limite de 60 min e o disco livre do servidor, com a " +
+   "repescagem das 06:00) e o teste semanal de restauração. Selo “Atrasado” quando um aplicativo passa de 30 h " +
+   "sem cópia, e “Com aviso” em amarelo. A hora passa a sair certa no horário de Brasília (o programa antigo " +
+   "gravava 3 h fora). Projetos desativados saem da lista. Exige o portal-backups-v2.sql no núcleo; sem ele a " +
+   "tela continua como antes."],
   ["v1.16.0", "20/11/2026",
    "Azure (voz e transcrição) com controle único no Portal: o Radar entra como aplicativo de transcrição — os " +
    "minutos dos reels somam na MESMA cota dos áudios do Agenda, com os avisos de 80% e 100% (tela e e-mail) sobre " +
@@ -2277,7 +2301,7 @@ document.addEventListener("change", function (e) {
   }
 });
 
-/* ---------- Cópias de segurança (administrador) — v1.8.0 ---------- */
+/* ---------- Cópias de segurança (administrador) — v1.8.0, refeita na v1.17.0 ---------- */
 function carregarBackups() {
   sb.schema("core").rpc("backups_resumo", {}).then(function (r) {
     st.backups = r.error ? { erro: explicar(r.error) } : (r.data || {});
@@ -2288,26 +2312,141 @@ function carregarBackups() {
   });
 }
 
-/* O servidor grava a hora de Brasília (naive, lida como UTC no banco); por isso lemos os
-   componentes UTC para exibir a MESMA hora de parede que o servidor registrou, sem conversão. */
-function bkDataHora(iso) {
-  if (!iso) return "—";
-  var d = new Date(iso);
-  if (isNaN(d.getTime())) return "—";
-  var p = function (n) { return String(n).padStart(2, "0"); };
-  return p(d.getUTCDate()) + "/" + p(d.getUTCMonth() + 1) + "/" + d.getUTCFullYear() +
-    " às " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
+/* Hora das cópias. Banco v2 (fuso_corrigido): a hora gravada é o instante certo e é mostrada no
+   horário de Brasília. Formato antigo: o servidor gravava a hora de Brasília como se fosse UTC; os
+   componentes UTC dão a mesma hora de parede que o servidor registrou. */
+function bkFusoCerto() { return !!(st.backups && st.backups.fuso_corrigido); }
+function bkInstante(iso) {
+  var t = new Date(iso).getTime();
+  if (isNaN(t)) return NaN;
+  return bkFusoCerto() ? t : t + 3 * 3600e3;
 }
+function bkPartes(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  if (bkFusoCerto()) {
+    try {
+      var o = {};
+      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit",
+        day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+        .formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
+      return { d: +o.day, m: +o.month, a: +o.year, h: +o.hour % 24, mi: +o.minute };
+    } catch (e) { d = new Date(d.getTime() - 3 * 3600e3); } /* sem fuso no navegador: Brasília = UTC-3 */
+  }
+  return { d: d.getUTCDate(), m: d.getUTCMonth() + 1, a: d.getUTCFullYear(), h: d.getUTCHours(), mi: d.getUTCMinutes() };
+}
+function bkDataHora(iso) {
+  var p = iso ? bkPartes(iso) : null;
+  if (!p) return "—";
+  var z = function (n) { return String(n).padStart(2, "0"); };
+  return z(p.d) + "/" + z(p.m) + "/" + p.a + " às " + z(p.h) + ":" + z(p.mi);
+}
+function bkHora(iso) {
+  var p = iso ? bkPartes(iso) : null;
+  return p ? String(p.h).padStart(2, "0") + ":" + String(p.mi).padStart(2, "0") : "—";
+}
+function bkHorasAtras(iso) { return (Date.now() - bkInstante(iso)) / 3600e3; }
 function bkMb(v) {
   v = Number(v) || 0;
   return (v >= 1024 ? (v / 1024).toFixed(1) + " GB" : v.toFixed(1) + " MB").replace(".", ",");
 }
+function bkNum(n) { return Number(n || 0).toLocaleString("pt-BR"); }
+function bkDur(s) {
+  s = Math.round(Number(s) || 0);
+  if (s < 60) return s + " s";
+  if (s < 3600) return Math.round(s / 60) + " min";
+  var h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h + " h" + (m ? " " + String(m).padStart(2, "0") : "");
+}
+var BK_META = { "_rodada": 1, "teste-restauracao": 1 };
+var BK_ATRASO_H = 30; /* uma rodada por dia: mais de 30 h sem cópia = algo parou */
+/* situação de um aplicativo: chave da cor + texto do selo */
+function bkSituacao(a) {
+  var det = a.detalhe || {};
+  if (a.ativo === false) return ["none", "Inativo"];
+  if (a.ok === null || a.ok === undefined) return ["none", "Sem cópia ainda"];
+  if (a.ok === false) return ["bad", "Falhou"];
+  if (a.rodada_em && bkHorasAtras(a.rodada_em) > BK_ATRASO_H) return ["warn", "Atrasado"];
+  if (/^base em montagem/.test(det.aviso || "")) return ["warn", "Base em montagem"];
+  if ((a.arquivos_falhas || 0) > 0) return a.tipo ? ["warn", "Com aviso"] : ["bad", "Arquivos com falha"];
+  if (det.aviso) return ["warn", "Com aviso"];
+  return ["ok", "Em dia"];
+}
 function bkBadge(a) {
-  if (a.ativo === false) return '<span class="bk-badge bk-none">Inativo</span>';
-  if (a.ok === null || a.ok === undefined) return '<span class="bk-badge bk-none">Sem cópia ainda</span>';
-  if (a.ok === false) return '<span class="bk-badge bk-bad">Falhou</span>';
-  if ((a.arquivos_falhas || 0) > 0) return '<span class="bk-badge bk-bad">Arquivos com falha</span>';
-  return '<span class="bk-badge bk-ok">Em dia</span>';
+  var s = bkSituacao(a);
+  return '<span class="bk-badge bk-' + s[0] + '">' + esc(s[1]) + "</span>";
+}
+function bkDetalhe(a) {
+  var det = a.detalhe || {}, partes = [];
+  if (a.ativo === false) return "projeto inativo";
+  if (a.ok === null || a.ok === undefined) return "aguardando o primeiro backup";
+  if (a.ok === false) return a.erro ? esc(a.erro) : "a última cópia falhou";
+  if (a.tipo === "sqlite") {
+    var bancos = det.bancos || [];
+    var feitos = bancos.filter(function (b) { return !b.pulado; });
+    if (bancos.length && !feitos.length) partes.push("sem mudança desde a última cópia");
+    else {
+      partes.push((feitos.length > 1 ? feitos.length + " bancos " : "banco ") + bkMb(a.banco_mb) + " cifrado" +
+        (a.tabelas ? " · " + a.tabelas + " tabelas" : ""));
+      if (bancos.length > feitos.length) partes.push((bancos.length - feitos.length) + " sem mudança");
+    }
+  } else if (a.tipo === "acervo") {
+    partes.push(a.arquivos_novos ? bkNum(a.arquivos_novos) + (a.arquivos_novos === 1 ? " arquivo novo" : " arquivos novos") +
+      " (" + bkMb(a.banco_mb) + ")" : "nenhum arquivo novo");
+    if (det.aviso) partes.push(esc(det.aviso));
+  } else if (a.tipo === "pasta") {
+    if (det.pulado) partes.push("sem mudança (" + bkNum(a.arquivos_iguais) + " arquivos)");
+    else partes.push(bkNum(a.arquivos_novos) + " arquivos → " + bkMb(a.banco_mb));
+  } else { /* supabase (e as linhas do programa antigo) */
+    var arq = (a.arquivos_novos || 0) + (a.arquivos_iguais || 0);
+    partes.push("banco " + bkMb(a.banco_mb) + " · " + (a.tabelas || 0) + " tabelas" +
+      (arq ? " · " + bkNum(arq) + (arq === 1 ? " arquivo" : " arquivos") : ""));
+  }
+  if ((a.arquivos_falhas || 0) > 0) partes.push(a.arquivos_falhas + (a.arquivos_falhas === 1 ? " arquivo não lido" : " arquivos não lidos"));
+  if (det.aviso && a.tipo !== "acervo") partes.push(esc(det.aviso));
+  if (a.segundos !== null && a.segundos !== undefined) partes.push(bkDur(a.segundos));
+  return partes.join(" · ");
+}
+/* últimos 14 dias (horário de Brasília): verde = cópia ok, vermelho = falhou, cinza = sem registro */
+function bkDias() {
+  var hoje = hojeSP().split("-"), dias = [];
+  var base = Date.UTC(+hoje[0], +hoje[1] - 1, +hoje[2]);
+  for (var i = 13; i >= 0; i--) dias.push(new Date(base - i * 86400e3).toISOString().slice(0, 10));
+  return dias;
+}
+function bkHistorico(a, dias) {
+  if (!a.historico && a.historico !== null) return "";
+  var por = {};
+  (a.historico || []).forEach(function (h) { por[h.dia] = h.ok; });
+  return '<div class="bk-hist" aria-label="últimos 14 dias">' + dias.map(function (d) {
+    var v = por[d], c = v === true ? "ok" : (v === false ? "bad" : "none");
+    return '<i class="bk-d bk-d-' + c + '" title="' + d.split("-").reverse().join("/") + ": " +
+      (v === true ? "ok" : v === false ? "falhou" : "sem registro") + '"></i>';
+  }).join("") + "</div>";
+}
+function bkCartaoRodada(d) {
+  var r = d.rodada, rp = d.repescagem;
+  if (!r) return '<section class="panel bk-card"><b>Rodada diária</b><small>Aparece depois da primeira rodada do programa novo (02:10).</small></section>';
+  var i = r.info || {}, dur = Number(i.duracao_min) || (Number(r.segundos) || 0) / 60, lim = Number(i.limite_min) || 60;
+  var pct = Math.min(100, Math.round(dur / lim * 100)), cor = dur > lim ? "bad" : (dur > lim * 0.8 ? "warn" : "ok");
+  var h = '<section class="panel bk-card"><b>Rodada de ' + esc(bkDataHora(r.rodada_em)) + "</b>" +
+    "<small>Durou " + esc(bkDur(dur * 60)) + " de " + lim + " min" + (r.ok ? "" : " · com erro em algum aplicativo") + "</small>" +
+    '<div class="bk-barra"><i class="bk-' + cor + '" style="width:' + pct + '%"></i></div>';
+  if (i.livre_gb !== undefined) h += "<small>Disco do servidor: " + String(i.livre_gb).replace(".", ",") + " GB livres de " + (i.total_gb || "—") + " GB</small>";
+  if (rp && rp.rodada_em && bkInstante(rp.rodada_em) > bkInstante(r.rodada_em))
+    h += "<small>Repescagem às " + esc(bkHora(rp.rodada_em)) + ": " + (rp.ok ? "resolveu o que tinha falhado" : "ainda com erro") + "</small>";
+  return h + "</section>";
+}
+function bkCartaoTeste(d) {
+  var t = d.teste;
+  if (!t) return '<section class="panel bk-card"><b>Teste de restauração</b><small>O primeiro teste roda no domingo depois da instalação: as cópias são abertas numa pasta à parte e conferidas.</small></section>';
+  var res = (t.info && t.info.resultados) || [], ruins = res.filter(function (x) { return !x.ok; });
+  var velho = bkHorasAtras(t.rodada_em) > 8 * 24;
+  var cor = !t.ok ? "bad" : (velho ? "warn" : "ok");
+  return '<section class="panel bk-card bk-card-' + cor + '"><b>Teste de restauração · ' + esc(bkDataHora(t.rodada_em)) + "</b>" +
+    "<small>" + (t.ok ? (res.length ? res.length + (res.length === 1 ? " aplicativo aberto" : " aplicativos abertos") + " e conferidos — tudo certo" : "tudo certo")
+      : "Falhou: " + esc(ruins.map(function (x) { return x.app + (x.erro ? " (" + x.erro + ")" : ""); }).join("; ") || t.erro || "ver o log no servidor")) + "</small>" +
+    (velho ? "<small>Atenção: o teste é semanal (domingo) e o último tem mais de 8 dias.</small>" : "") + "</section>";
 }
 function pintarBackups() {
   var alvo = $("#painelBackups");
@@ -2317,51 +2456,63 @@ function pintarBackups() {
     alvo.innerHTML = '<section class="panel"><div class="vazio"><b>Não foi possível carregar</b>' + esc(d.erro) + "</div></section>";
     return;
   }
-  var apps = d.apps || [];
+  var apps = (d.apps || []).filter(function (a) { return !BK_META[a.projeto]; });
   if (!apps.length) {
     alvo.innerHTML = '<section class="panel"><div class="vazio"><b>Sem dados ainda</b>O relatório aparece depois do primeiro backup.</div></section>';
     return;
   }
+  var novo = (d.versao || 1) >= 2;
   var ur = d.ultima_rodada || {};
   var ativos = apps.filter(function (a) { return a.ativo !== false; });
-  var falhas = ativos.filter(function (a) { return a.ok === false || (a.arquivos_falhas || 0) > 0; }).length;
-  var semCopia = ativos.filter(function (a) { return a.ok === null || a.ok === undefined; }).length;
-  var saude = falhas ? "bad" : (semCopia ? "warn" : "ok");
-  var titulo = falhas ? (falhas + (falhas === 1 ? " aplicativo precisa de atenção" : " aplicativos precisam de atenção"))
-    : (semCopia ? (semCopia + (semCopia === 1 ? " aplicativo sem cópia ainda" : " aplicativos sem cópia ainda"))
-      : "Todos os aplicativos em dia");
-  var linhas = apps.map(function (a) {
-    var det;
-    if (a.ativo === false) det = "projeto inativo";
-    else if (a.ok === null || a.ok === undefined) det = "aguardando o primeiro backup";
-    else if (a.ok === false) det = a.erro ? esc(a.erro) : "a última cópia falhou";
-    else {
-      var arq = (a.arquivos_novos || 0) + (a.arquivos_iguais || 0);
-      det = "banco " + bkMb(a.banco_mb) + " · " + (a.tabelas || 0) + " tabelas" + (arq ? " · " + arq + (arq === 1 ? " arquivo" : " arquivos") : "");
-      if ((a.arquivos_falhas || 0) > 0) det += " · " + a.arquivos_falhas + " com falha";
-    }
+  var inativos = apps.filter(function (a) { return a.ativo === false; });
+  var conta = { bad: 0, warn: 0, none: 0 };
+  ativos.forEach(function (a) { var s = bkSituacao(a)[0]; if (conta[s] !== undefined) conta[s]++; });
+  var saude = conta.bad ? "bad" : (conta.warn || conta.none ? "warn" : "ok");
+  var plural = function (n, um, varios) { return n + " " + (n === 1 ? um : varios); };
+  var titulo = conta.bad ? plural(conta.bad, "aplicativo precisa de atenção", "aplicativos precisam de atenção")
+    : conta.warn ? plural(conta.warn, "aplicativo com aviso", "aplicativos com aviso")
+      : conta.none ? plural(conta.none, "aplicativo sem cópia ainda", "aplicativos sem cópia ainda")
+        : "Todos os aplicativos em dia";
+  var dias = bkDias();
+  var linha = function (a) {
     return '<div class="bk-row"><div class="bk-app"><b>' + esc(a.nome) + "</b><small>" + esc(a.projeto) + "</small></div>" +
       "<div>" + bkBadge(a) + "</div>" +
-      '<div class="bk-quando">' + (a.rodada_em ? esc(bkDataHora(a.rodada_em)) : "—") + "</div>" +
-      '<div class="bk-det">' + det + "</div></div>";
+      '<div class="bk-quando">' + (a.rodada_em ? esc(bkDataHora(a.rodada_em)) : "—") + (novo ? bkHistorico(a, dias) : "") + "</div>" +
+      '<div class="bk-det">' + bkDetalhe(a) + "</div></div>";
+  };
+  /* um bloco por grupo, na ordem em que o grupo aparece */
+  var grupos = [], porGrupo = {};
+  ativos.forEach(function (a) {
+    var g = a.grupo || "";
+    if (!porGrupo[g]) { porGrupo[g] = []; grupos.push(g); }
+    porGrupo[g].push(a);
+  });
+  var corpo = grupos.map(function (g) {
+    return (g && grupos.length > 1 ? '<div class="bk-grupo">' + esc(g) + "</div>" : "") + porGrupo[g].map(linha).join("");
   }).join("");
   alvo.innerHTML =
-    '<section class="panel bk-top bk-' + saude + '"><div class="bk-top-ic">' + ic(falhas ? "bell" : "shield") + "</div>" +
+    '<section class="panel bk-top bk-' + saude + '"><div class="bk-top-ic">' + ic(saude === "ok" ? "shield" : "bell") + "</div>" +
     "<div><b>" + esc(titulo) + "</b><small>" +
-    (ur.rodada_em ? "Última rodada em " + esc(bkDataHora(ur.rodada_em)) + " · servidor " + esc(ur.servidor || "—") +
-      " · " + (ur.total_ok || 0) + " ok" + (ur.total_falha ? ", " + ur.total_falha + " com erro" : "") : "Sem rodadas ainda") +
+    (ur.rodada_em ? "Última cópia registrada em " + esc(bkDataHora(ur.rodada_em)) + " · servidor " + esc(ur.servidor || "—") : "Sem rodadas ainda") +
     "</small></div></section>" +
-    '<section class="panel"><div class="bk-head"><span>Aplicativo</span><span>Situação</span><span>Última cópia</span><span>Detalhe</span></div>' +
-    linhas + "</section>" +
-    '<p class="bk-rodape">Backup diário às 02:45, gravado no OneDrive e na pasta de rede do escritório. ' +
-    "Guarda as 10 cópias mais recentes do banco; os arquivos nunca são apagados. " +
-    "Recuperação: ver o guia COMO-RESTAURAR no servidor de backup.</p>";
+    (novo ? '<div class="bk-cards">' + bkCartaoRodada(d) + bkCartaoTeste(d) + "</div>" : "") +
+    '<section class="panel"><div class="bk-head"><span>Aplicativo</span><span>Situação</span><span>Última cópia' +
+    (novo ? " · 14 dias" : "") + "</span><span>Detalhe</span></div>" + corpo + "</section>" +
+    (inativos.length ? '<p class="bk-rodape">Fora do backup (projetos desativados; o histórico continua guardado): ' +
+      esc(inativos.map(function (a) { return a.nome; }).join(", ")) + ".</p>" : "") +
+    (d.rodada
+      ? '<p class="bk-rodape">Backup diário às 02:10, com repescagem às 06:00 do que falhar. Tudo sai cifrado e vai para o ' +
+        "OneDrive. Cada banco guarda 7 cópias diárias, 4 semanais e 12 mensais; o acervo de XMLs tem uma base completa por " +
+        "ano e, todo dia, só os arquivos novos. Todo domingo um teste abre as cópias numa pasta à parte e confere. " +
+        "Recuperação: guia COMO-RESTAURAR, na pasta do programa de backup no servidor.</p>"
+      : '<p class="bk-rodape">Backup diário às 02:45, gravado no OneDrive. Guarda as 10 cópias mais recentes do banco; ' +
+        "os arquivos nunca são apagados. Recuperação: ver o guia COMO-RESTAURAR no servidor de backup.</p>");
 }
 T.backups = function () {
   if (!souAdmin()) return semPermissao();
   carregarBackups();
   return '<div class="page-head"><div><h1>Cópias de segurança</h1>' +
-    "<p>Backup diário do banco e dos arquivos de todos os aplicativos — no OneDrive e na rede do escritório.</p></div></div>" +
+    "<p>Backup diário, cifrado, do banco e dos arquivos de todos os aplicativos, no OneDrive.</p></div></div>" +
     '<div id="painelBackups"><section class="panel"><div class="carregando"><div class="spin"></div>Carregando…</div></section></div>';
 };
 
