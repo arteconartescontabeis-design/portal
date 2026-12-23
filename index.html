@@ -369,6 +369,23 @@ main{padding:4px 28px 28px;max-width:1560px;width:100%;margin:0 auto}
 .bk-barra i{display:block;height:100%;border-radius:999px}
 .bk-barra .bk-ok{background:#1f8f4e}.bk-barra .bk-warn{background:#B07A00}.bk-barra .bk-bad{background:var(--vermelho)}
 .bk-rodape{color:var(--ink-3);font-size:12.5px;margin:14px 2px 0;line-height:1.5}
+/* v1.18.0: detalhe ao passar o mouse (ou tocar / focar) em um aplicativo ou em um dia */
+.bk-row[data-bktip]{padding:12px 8px;border-radius:8px;cursor:default;transition:background .12s}
+.bk-head,.bk-grupo{padding-left:8px;padding-right:8px}
+.bk-row[data-bktip]:hover,.bk-row[data-bktip]:focus-visible,.bk-row.bk-on{background:var(--surface-2)}
+.bk-d{transition:transform .1s}.bk-d:hover,.bk-d.bk-on{transform:scale(1.6)}
+.bk-tip{position:fixed;z-index:80;left:0;top:0;max-width:min(360px,calc(100vw - 16px));padding:10px 12px;border-radius:10px;background:#262324;color:#F3F1F1;font-size:12.5px;line-height:1.45;box-shadow:0 10px 28px -10px rgba(0,0,0,.5);pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
+:root[data-theme="dark"] .bk-tip{background:#3A3637;box-shadow:0 10px 28px -10px rgba(0,0,0,.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bk-tip{background:#3A3637}}
+.bk-tip.on{opacity:1;transform:none}
+.bk-tip b{display:block;font-size:13px;margin-bottom:5px}
+.bk-tip dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:0}
+.bk-tip dt{color:#B9B5B6;white-space:nowrap}.bk-tip dd{margin:0;overflow-wrap:anywhere}
+.bk-tip .bk-tip-sub{color:#B9B5B6;white-space:nowrap}.bk-tip .bk-tip-err{color:#FFB4B6}.bk-tip .bk-tip-ok{color:#7FD6A3}
+.bk-av{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.bk-av small{display:block;color:var(--ink-2);overflow-wrap:anywhere}.bk-av time{color:var(--ink-3);font-size:12px;white-space:nowrap}
+.bk-av-cab{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.bk-av-cab p{color:var(--ink-2);font-size:13px;margin:0;min-width:0;overflow-wrap:anywhere}
 @media (max-width:760px){.bk-head{display:none}.bk-row{grid-template-columns:1fr auto}.bk-quando,.bk-det{grid-column:1/-1}.bk-cards{grid-template-columns:minmax(0,1fr)}}
 </style>
 <style>
@@ -659,8 +676,18 @@ var CFG = {
   }
 };
 
-var VERSAO = "v1.17.0";
+var VERSAO = "v1.18.0";
 var VERSOES = [
+  ["v1.18.0", "23/12/2026",
+   "Cópias de segurança interativas: ao passar o mouse (ou tocar, no celular) sobre um aplicativo aparece o " +
+   "detalhe da última cópia — dia da semana, data e hora, há quanto tempo, situação, o que foi copiado, o erro " +
+   "quando falha, o resumo dos últimos 14 dias, a última falha e a próxima cópia. Cada quadradinho dos 14 dias " +
+   "mostra a data, a hora e a duração da cópia daquele dia. Novo quadro “Aviso de erro por e-mail”: quando o " +
+   "backup falha (depois da repescagem das 06:00), fica sem cópia no dia, o teste de domingo falha ou o disco do " +
+   "servidor fica com menos de 60 GB, o núcleo manda um e-mail ao administrador (os mesmos endereços dos avisos " +
+   "de IA), uma vez por problema por dia, e o quadro lista os últimos avisos e se o e-mail saiu. Botão Enviar " +
+   "e-mail de teste. Nos 5 aplicativos da nuvem a última cópia passa a ser a do backup novo (antes aparecia a do " +
+   "programa antigo das 02:45). Exige o portal-backups-v3.sql no núcleo; sem ele só o quadro de avisos não aparece."],
   ["v1.17.0", "16/12/2026",
    "Cópias de segurança com o relatório do backup novo (Backup Artecon): os aplicativos aparecem por grupo " +
    "(Supabase, Artecon Fiscal e servidor ARTEAPP01), cada um com a duração da cópia, o detalhe do que foi feito " +
@@ -2417,13 +2444,127 @@ function bkDias() {
 function bkHistorico(a, dias) {
   if (!a.historico && a.historico !== null) return "";
   var por = {};
-  (a.historico || []).forEach(function (h) { por[h.dia] = h.ok; });
-  return '<div class="bk-hist" aria-label="últimos 14 dias">' + dias.map(function (d) {
-    var v = por[d], c = v === true ? "ok" : (v === false ? "bad" : "none");
-    return '<i class="bk-d bk-d-' + c + '" title="' + d.split("-").reverse().join("/") + ": " +
-      (v === true ? "ok" : v === false ? "falhou" : "sem registro") + '"></i>';
+  (a.historico || []).forEach(function (h) { por[h.dia] = h; });
+  return '<div class="bk-hist" aria-hidden="true">' + dias.map(function (d) {
+    var h = por[d], v = h ? h.ok : undefined, c = v === true ? "ok" : (v === false ? "bad" : "none");
+    return '<i class="bk-d bk-d-' + c + '"' + bkDica(bkDicaDia(d, h)) + "></i>";
   }).join("") + "</div>";
 }
+
+/* ---- v1.18.0: detalhe interativo (mouse, toque ou teclado) ---- */
+var bkDicas = [];
+function bkDica(html) { bkDicas.push(html); return ' data-bktip="' + (bkDicas.length - 1) + '"'; }
+var BK_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+function bkSemanaDe(a, m, d) { return BK_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]; }
+function bkQuandoLongo(iso) {          /* "terça, 23/12/2026 às 02:10" */
+  var p = iso ? bkPartes(iso) : null;
+  return p ? bkSemanaDe(p.a, p.m, p.d) + ", " + bkDataHora(iso) : "—";
+}
+function bkHaQuanto(iso) {
+  var h = bkHorasAtras(iso);
+  if (isNaN(h)) return "";
+  if (h < 1) return "há " + Math.max(1, Math.round(h * 60)) + " min";
+  if (h < 48) return "há " + Math.round(h) + " h";
+  return "há " + Math.round(h / 24) + " dias";
+}
+/* próxima cópia: 02:10 todo dia; o que falhar tenta de novo às 06:00 */
+function bkProxima(a) {
+  var agora = bkPartes(new Date().toISOString()) || { h: 0, mi: 0 }, min = agora.h * 60 + agora.mi;
+  if (a.ok === false && min < 6 * 60) return "repescagem hoje às 06:00";
+  return (min < 2 * 60 + 10 ? "hoje" : "amanhã") + " às 02:10";
+}
+function bkDicaApp(a, dias) {
+  var s = bkSituacao(a), l = [];
+  var par = function (k, v) { l.push("<dt>" + esc(k) + "</dt><dd>" + v + "</dd>"); };
+  par("Última cópia", a.rodada_em
+    ? esc(bkQuandoLongo(a.rodada_em)) + ' <span class="bk-tip-sub">(' + esc(bkHaQuanto(a.rodada_em)) + ")</span>"
+    : "nenhuma ainda");
+  par("Situação", '<span class="' + (s[0] === "ok" ? "bk-tip-ok" : s[0] === "bad" ? "bk-tip-err" : "") + '">' + esc(s[1]) + "</span>");
+  if (a.ok === false) par("Erro", '<span class="bk-tip-err">' + (a.erro ? esc(a.erro) : "sem mensagem") + "</span>");
+  else if (a.ok === true) par("Cópia", bkDetalhe(a));
+  if (a.servidor) par("Servidor", esc(a.servidor));
+  if (a.historico !== undefined) {
+    var por = {}, n = { ok: 0, bad: 0, none: 0 }, ultFalha = null;
+    (a.historico || []).forEach(function (h) { por[h.dia] = h; if (h.ok === false) ultFalha = h; });
+    dias.forEach(function (d) { var h = por[d]; n[h ? (h.ok ? "ok" : "bad") : "none"]++; });
+    par("Últimos 14 dias", n.ok + " ok · " + n.bad + (n.bad === 1 ? " falha" : " falhas") +
+      (n.none ? " · " + n.none + " sem registro" : ""));
+    if (ultFalha) par("Última falha", esc(ultFalha.em ? bkDataHora(ultFalha.em) : ultFalha.dia.split("-").reverse().join("/")));
+  }
+  if (a.ativo !== false) par("Próxima", esc(bkProxima(a)));
+  return "<b>" + esc(a.nome) + "</b><dl>" + l.join("") + "</dl>";
+}
+function bkDicaDia(dia, h) {
+  var p = dia.split("-"), t = bkSemanaDe(+p[0], +p[1], +p[2]) + ", " + p[2] + "/" + p[1] + "/" + p[0];
+  if (!h) return "<b>" + esc(t) + "</b>Sem registro neste dia";
+  var x = h.ok ? '<span class="bk-tip-ok">Cópia ok</span>' : '<span class="bk-tip-err">Falhou</span>';
+  if (h.em) x += " às " + esc(bkHora(h.em));
+  if (h.seg !== null && h.seg !== undefined) x += " · " + esc(bkDur(h.seg));
+  if (h.antigo) x += ' <span class="bk-tip-sub">(backup antigo)</span>';
+  if (h.ok === false && h.erro) x += '<br><span class="bk-tip-err">' + esc(h.erro) + "</span>";
+  return "<b>" + esc(t) + "</b>" + x;
+}
+(function () {
+  var dica = null, alvo = null, peloMouse = false;
+  function caixa() {
+    if (!dica) {
+      dica = document.createElement("div");
+      dica.id = "bkTip"; dica.className = "bk-tip"; dica.setAttribute("role", "tooltip");
+      document.body.appendChild(dica);
+    }
+    return dica;
+  }
+  function pos(x, y) {
+    var d = caixa(), w = d.offsetWidth, h = d.offsetHeight, m = 8, vw = innerWidth, vh = innerHeight, px, py;
+    if (x === null) {                       /* teclado ou toque: logo abaixo do elemento */
+      var r = alvo.getBoundingClientRect();
+      px = r.left + Math.min(24, r.width / 2); py = r.bottom + 6;
+      if (py + h > vh - m) py = r.top - h - 6;
+    } else {
+      px = x + 14; py = y + 16;
+      if (py + h > vh - m) py = y - h - 12;
+    }
+    px = Math.max(m, Math.min(px, vw - w - m)); py = Math.max(m, py);
+    d.style.transform = ""; d.style.left = px + "px"; d.style.top = py + "px";
+  }
+  function mostrar(el, x, y) {
+    var html = bkDicas[+el.getAttribute("data-bktip")];
+    if (!html) return;
+    if (alvo && alvo !== el) alvo.classList.remove("bk-on");
+    alvo = el; peloMouse = x !== null; el.classList.add("bk-on");
+    if (el.classList.contains("bk-row")) el.setAttribute("aria-describedby", "bkTip");
+    var d = caixa(); d.innerHTML = html; d.classList.add("on");
+    pos(x, y);
+  }
+  function esconder() {
+    if (alvo) { alvo.classList.remove("bk-on"); alvo.removeAttribute("aria-describedby"); }
+    alvo = null; if (dica) dica.classList.remove("on");
+  }
+  function achar(t) { return t && t.closest ? t.closest("[data-bktip]") : null; }
+  document.addEventListener("pointerover", function (e) {
+    if (e.pointerType === "touch") return;
+    var el = achar(e.target);
+    if (el) { if (el !== alvo) mostrar(el, e.clientX, e.clientY); } else if (alvo) esconder();
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (alvo && e.pointerType !== "touch" && achar(e.target) === alvo) pos(e.clientX, e.clientY);
+  });
+  document.addEventListener("click", function (e) {    /* toque (celular): abre e fecha */
+    var el = achar(e.target);
+    if (el && el !== alvo) mostrar(el, null, null);
+    else if (el && el === alvo && e.pointerType === "touch") esconder();
+    else if (!el && alvo) esconder();
+  });
+  document.addEventListener("focusin", function (e) {    /* só o foco pelo teclado (Tab); o do toque fica com o click */
+    var el = achar(e.target), tec = true;
+    try { tec = el && el.matches(":focus-visible"); } catch (x) {}
+    if (el && el === e.target && tec) mostrar(el, null, null);
+  });
+  document.addEventListener("focusout", function (e) { if (achar(e.target) === alvo) esconder(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && alvo) esconder(); });
+  /* rolou a tela: a dica do mouse some; a do teclado/toque acompanha o elemento */
+  addEventListener("scroll", function () { if (alvo) { if (peloMouse) esconder(); else pos(null, null); } }, true);
+})();
 function bkCartaoRodada(d) {
   var r = d.rodada, rp = d.repescagem;
   if (!r) return '<section class="panel bk-card"><b>Rodada diária</b><small>Aparece depois da primeira rodada do programa novo (02:10).</small></section>';
@@ -2474,8 +2615,9 @@ function pintarBackups() {
       : conta.none ? plural(conta.none, "aplicativo sem cópia ainda", "aplicativos sem cópia ainda")
         : "Todos os aplicativos em dia";
   var dias = bkDias();
+  bkDicas = [];
   var linha = function (a) {
-    return '<div class="bk-row"><div class="bk-app"><b>' + esc(a.nome) + "</b><small>" + esc(a.projeto) + "</small></div>" +
+    return '<div class="bk-row" tabindex="0"' + bkDica(bkDicaApp(a, dias)) + '><div class="bk-app"><b>' + esc(a.nome) + "</b><small>" + esc(a.projeto) + "</small></div>" +
       "<div>" + bkBadge(a) + "</div>" +
       '<div class="bk-quando">' + (a.rodada_em ? esc(bkDataHora(a.rodada_em)) : "—") + (novo ? bkHistorico(a, dias) : "") + "</div>" +
       '<div class="bk-det">' + bkDetalhe(a) + "</div></div>";
@@ -2498,6 +2640,7 @@ function pintarBackups() {
     (novo ? '<div class="bk-cards">' + bkCartaoRodada(d) + bkCartaoTeste(d) + "</div>" : "") +
     '<section class="panel"><div class="bk-head"><span>Aplicativo</span><span>Situação</span><span>Última cópia' +
     (novo ? " · 14 dias" : "") + "</span><span>Detalhe</span></div>" + corpo + "</section>" +
+    bkAvisos(d) +
     (inativos.length ? '<p class="bk-rodape">Fora do backup (projetos desativados; o histórico continua guardado): ' +
       esc(inativos.map(function (a) { return a.nome; }).join(", ")) + ".</p>" : "") +
     (d.rodada
@@ -2508,6 +2651,40 @@ function pintarBackups() {
       : '<p class="bk-rodape">Backup diário às 02:45, gravado no OneDrive. Guarda as 10 cópias mais recentes do banco; ' +
         "os arquivos nunca são apagados. Recuperação: ver o guia COMO-RESTAURAR no servidor de backup.</p>");
 }
+/* v1.18.0: aviso de erro por e-mail ao administrador (núcleo: portal-backups-v3.sql) */
+var BK_ENVIO = { enviado: ["ok", "e-mail enviado"], enviando: ["warn", "enviando"], falhou: ["bad", "e-mail não saiu"],
+  sem_destino: ["bad", "sem e-mail cadastrado"] };
+function bkAvisos(d) {
+  if (d.aviso_emails === undefined) return "";   /* núcleo ainda sem a v3 */
+  var emails = d.aviso_emails || [], avs = d.avisos || [], ue = d.ultimo_envio;
+  var h = '<section class="panel"><div class="panel-head"><h2>' + ic("mail") + "Aviso de erro por e-mail</h2>" +
+    '<button class="btn sm" style="margin-left:auto" data-bkteste="1"' + (emails.length ? "" : " disabled") + ">Enviar e-mail de teste</button></div>" +
+    '<div class="bk-av-cab"><p>' + (emails.length
+      ? "Quando o backup falha, um aviso vai para <b>" + esc(emails.join(", ")) + "</b>. O núcleo confere de hora em hora, " +
+        "das 06:40 às 20:40, depois da repescagem das 06:00; cada problema é avisado uma vez por dia."
+      : "Nenhum e-mail cadastrado para avisos. Cadastre em Consumo de IA → Limites gerais e avisos → “E-mails que recebem avisos e relatório”.") +
+    "</p>" + (ue ? '<span class="bk-badge bk-' + (BK_ENVIO[ue.status] || ["none"])[0] + '" title="' + esc(ue.erro || "") + '">Último envio' +
+      (ue.teste ? " (teste)" : "") + ": " + esc((BK_ENVIO[ue.status] || [0, ue.status])[1]) + " · " + esc(bkDataHora(ue.em)) + "</span>" : "") +
+    "</div>";
+  h += avs.length ? avs.map(function (v) {
+    var e = BK_ENVIO[v.envio_status];
+    return '<div class="bk-av"><span class="bk-badge bk-' + (v.nivel === "critico" ? "bad" : "warn") + '">' +
+      (v.nivel === "critico" ? "Erro" : "Aviso") + "</span><div><b>" + esc(v.titulo) + "</b><small>" + esc(v.texto || "") +
+      (e ? " · " + esc(e[1]) + (v.envio_erro ? " (" + esc(v.envio_erro) + ")" : "") : "") + "</small></div>" +
+      "<time>" + esc(bkDataHora(v.em)) + "</time></div>";
+  }).join("") : '<div class="vazio"><b>Nenhum aviso até agora</b>Quando algum backup falhar, o aviso aparece aqui e vai por e-mail.</div>';
+  return h + "</section>";
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-bkteste]");
+  if (!b || b.disabled) return;
+  iaRpc("backups_aviso_teste", {}, b, "Enviando…").then(function (r) {
+    if (!r) return;
+    toast("E-mail de teste enviado para " + ((r.data && r.data.destinos) || []).join(", "));
+    setTimeout(carregarBackups, 1500);
+  });
+});
+
 T.backups = function () {
   if (!souAdmin()) return semPermissao();
   carregarBackups();
